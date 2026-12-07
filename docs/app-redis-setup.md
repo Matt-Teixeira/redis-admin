@@ -6,6 +6,9 @@ instances, same `198.18.1.x` addresses, same consumers), so every step applies
 to either server as written. Each server has its own password. The Postgres
 equivalent is `pg_manage_v2/docs/guides/app-db-login.md`.
 
+This is the administrator's guide. Developers get
+[`redis-for-developers.md`](redis-for-developers.md) instead.
+
 ## How Redis is set up here
 
 There are four Redis instances, and **all four share one password**. Unlike
