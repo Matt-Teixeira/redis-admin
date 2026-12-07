@@ -1,7 +1,10 @@
 # Connecting Your App to Redis
 
-For apps running on acq-vm-2. Written 2026-10-15. The Postgres equivalent is
-`pg_manage_v2/docs/guides/app-db-login.md`.
+For apps running on dev-acq-vm-1 or acq-vm-2. Written 2026-10-15 for acq-vm-2;
+2026-12-07: checked against dev-acq-vm-1, whose layout is identical (same four
+instances, same `198.18.1.x` addresses, same consumers), so every step applies
+to either server as written. Each server has its own password. The Postgres
+equivalent is `pg_manage_v2/docs/guides/app-db-login.md`.
 
 ## How Redis is set up here
 
@@ -50,7 +53,7 @@ Add the first two by hand, plus an empty `REDIS_PW=` line, to your app's `.env`
 (your dev clone, e.g. `~/apps/fleet-portal/.env`). Also make sure `.env` is in
 your `.gitignore`.
 
-Then fill in the password without ever displaying it. Run on acq-vm-2, from
+Then fill in the password without ever displaying it. Run on the server, from
 your app's folder:
 
 ```bash
@@ -120,7 +123,7 @@ branch of redis-admin and release. Both copies go on the list:
 
 ## Step 5: Test the connection
 
-Run on acq-vm-2. This starts a throwaway `redis-cli` container on the same
+Run on the server. This starts a throwaway `redis-cli` container on the same
 network your app will use:
 
 ```bash
