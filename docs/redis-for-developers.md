@@ -35,6 +35,23 @@ Send the server owner your app's name and the server it will run on. They will:
 
 Make sure `.env` is in your `.gitignore`.
 
+**Use exactly `REDIS_PW` for the password.** Password rotation
+(`scripts/activate_redis_auth.sh` in redis-admin) rewrites the line that
+starts with `REDIS_PW=` in every `.env` on its list. Nothing else gets the new
+password:
+
+- Write it as a plain `REDIS_PW=...` line at the start of the line: no
+  `export`, no leading spaces, one line only. Don't rename it
+  (`REDIS_PASSWORD`, `REDIS_AUTH`). With any other name, rotation appends a
+  new `REDIS_PW` line your app never reads, and the app fails with
+  `WRONGPASS`.
+- Read it in code from `process.env.REDIS_PW`, as the example below does. In
+  `docker-compose.yaml`, pass it through under the same name.
+- A container reads `.env` only when it starts. Jobs started by cron pick up
+  the new password on their next run. A long-running service (one started
+  with `docker compose up -d`) needs a restart after a rotation, so tell the
+  admin your app is one.
+
 ## Join the Redis network in `docker-compose.yaml`
 
 Your container has to be on the Redis Docker network, or it can't see Redis.
