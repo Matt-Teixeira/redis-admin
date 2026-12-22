@@ -134,9 +134,10 @@ console.log(await redis.get('fleet-portal:hello'));          // "world"
 ## Rules for shared instances
 
 - **Prefix every key** with your app's name: `fleet-portal:session:123`, not
-  `session:123`. The job apps on `redis_dev-0-4` predate this rule and use
-  unprefixed keys (`ip:queue`, `online:queue`, `<system>.logcurrent.log`).
-  Never write those names.
+  `session:123`. The job apps (on `redis_dev-0-4`; on staging-acq-vm-1,
+  `redis-STAGING`, owner 2026-12-22) predate this rule and use unprefixed
+  keys (`ip:queue`, `online:queue`, `<system>.logcurrent.log`). Never write
+  those names.
 - **Give temporary data an expiry** (`EX` seconds) so caches and sessions don't
   pile up.
 - **Never run `FLUSHDB`, `FLUSHALL`, `KEYS *` or `CONFIG`.** The first two wipe
