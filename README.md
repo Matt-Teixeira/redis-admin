@@ -1,6 +1,6 @@
 # redis-admin
 
-Four compose-managed Redis instances that run on **every** fleet server under the same names: `redis-PROD`, `redis-STAGING`, `redis_dev-0-4`, `redis_dev-0-5` (server runbook 0.0, fleet constants). The names are historical and do not follow the server's environment: a dev server runs a `redis-PROD`, a staging server a `redis_dev-0-4`. Which instance a server's acquisition apps use is a per-server setting, the host profile's `REDIS_CONSUMER_INSTANCE` (server runbook 0.0): on dev-acq-vm-1 they use `redis_dev-0-4` (2026-12-22); for staging-acq-vm-1 it is not decided yet (CLAUDE.md, Open items). Each instance runs in its own container on a dedicated bridge network with a static IP. Ports are not published to the host — Redis is reachable only from other containers on the `redis_net` network, or via `docker exec` from the host.
+Four compose-managed Redis instances that run on **every** fleet server under the same names: `redis-PROD`, `redis-STAGING`, `redis_dev-0-4`, `redis_dev-0-5` (server runbook 0.0, fleet constants). The names are historical and do not follow the server's environment: a dev server runs a `redis-PROD`, a staging server a `redis_dev-0-4`. Which instance a server's acquisition apps use is a per-server setting, the host profile's `REDIS_CONSUMER_INSTANCE` (server runbook 0.0): on dev-acq-vm-1 they use `redis_dev-0-4` (2026-12-22); on staging-acq-vm-1 they use `redis-STAGING` (owner 2026-12-22). Each instance runs in its own container on a dedicated bridge network with a static IP. Ports are not published to the host — Redis is reachable only from other containers on the `redis_net` network, or via `docker exec` from the host.
 
 ## Layout
 
@@ -148,9 +148,9 @@ instance as healthy. The nightly `backup.sh` applies the same rule to `SAVE`.
 
 ## Known issues
 
-- Open items (consumer instance on staging, rotation and the consumer list,
-  the password in the process list, the preflight backup check on servers
-  without backups, stale hints in `build-release.sh`) are in CLAUDE.md,
-  *Open items*.
+- Open items (rotation and the consumer list, the password in the process
+  list, the preflight backup check on servers without backups, stale hints in
+  `build-release.sh` and `config/staging.config`) are in CLAUDE.md, *Open
+  items*.
 - The former "No AUTH" item was resolved 2026-08-18; the stale
   `REDIS_*_PASSWORD` .env entries it referenced are gone from the design.
