@@ -1,8 +1,9 @@
 # Using Redis from Your App: Developer Guide
 
-For developers whose app runs on one of our servers (dev-acq-vm-1, acq-vm-2).
-The administrator's version, with the setup steps an admin runs for you, is
-[`app-redis-setup.md`](app-redis-setup.md).
+For developers whose app runs on one of our fleet servers (today dev-acq-vm-1;
+staging-acq-vm-1 once it is built). Every server runs the same four Redis
+instances under the same names. The administrator's version, with the setup
+steps an admin runs for you, is [`app-redis-setup.md`](app-redis-setup.md).
 
 ## The short version
 
@@ -19,9 +20,15 @@ The administrator's version, with the setup steps an admin runs for you, is
 
 ## What to ask an admin for
 
-Send the server owner your app's name and the server it will run on. They will:
+Send the server owner your app's name, the server it will run on, and whether
+it is a cron job or a long-running service. The owner picks the instance. The
+setup steps are in [`app-redis-setup.md`](app-redis-setup.md); any
+administrator with `sudo` and `docker` on that server can run them. (Open
+question, 2026-12-22: who the server owner is for Redis requests is not yet
+written down here.) Between them they will:
 
-1. Pick an instance for you (normally `redis_dev-0-5`, the spare).
+1. Pick an instance for you. Until now that has usually been `redis_dev-0-5`,
+   the spare; its future is an open question, so the owner confirms it.
 2. Put three settings in your app's `.env` on the server:
 
    | Setting | Example | Notes |
@@ -30,27 +37,29 @@ Send the server owner your app's name and the server it will run on. They will:
    | `REDIS_PORT` | `6379` | Same for every instance |
    | `REDIS_PW` | *(filled in by the admin)* | The shared password. Never commit it, print it, or log it |
 
-3. Add your app to the list that gets the new password whenever it's rotated.
-   If you skip this, your app breaks with `WRONGPASS` after the next rotation.
+3. Note which `.env` files hold your `REDIS_PW` (your clone and its release
+   copy). There is no automatic password rotation: if the password changes,
+   the owner refills those files and releases your app. An app nobody knows
+   about breaks with `WRONGPASS` after the change.
 
 Make sure `.env` is in your `.gitignore`.
 
-**Use exactly `REDIS_PW` for the password.** Password rotation
-(`scripts/activate_redis_auth.sh` in redis-admin) rewrites the line that
-starts with `REDIS_PW=` in every `.env` on its list. Nothing else gets the new
-password:
+**Use exactly `REDIS_PW` for the password.** The admin's fill step
+(`fill_redis_pw`, server runbook 3.8) rewrites the one line that starts with
+`REDIS_PW=` and refuses to run unless there is exactly one:
 
 - Write it as a plain `REDIS_PW=...` line at the start of the line: no
   `export`, no leading spaces, one line only. Don't rename it
-  (`REDIS_PASSWORD`, `REDIS_AUTH`). With any other name, rotation appends a
-  new `REDIS_PW` line your app never reads, and the app fails with
-  `WRONGPASS`.
+  (`REDIS_PASSWORD`, `REDIS_AUTH`): the fill step stops, and nobody else
+  knows where your password lives.
 - Read it in code from `process.env.REDIS_PW`, as the example below does. In
   `docker-compose.yaml`, pass it through under the same name.
-- A container reads `.env` only when it starts. Jobs started by cron pick up
-  the new password on their next run. A long-running service (one started
-  with `docker compose up -d`) needs a restart after a rotation, so tell the
-  admin your app is one.
+- Scheduled jobs and services run from the release copy
+  (`/opt/apps/<app>/.env`), which changes only when the app is released, and
+  a container reads `.env` only when it starts. After a password change, cron
+  jobs pick up the new value on their first run after the release. A
+  long-running service (one started with `docker compose up -d`) also needs
+  a restart, so tell the admin your app is one.
 
 ## Join the Redis network in `docker-compose.yaml`
 
@@ -82,10 +91,11 @@ creating a new, empty one.
 
 ## Connect from Node.js
 
-We use [node-redis](https://github.com/redis/node-redis) v4:
+We use [node-redis](https://github.com/redis/node-redis), v4 or v5; the
+example below works on both:
 
 ```bash
-npm install redis@4
+npm install redis
 ```
 
 Create one shared client for the whole app:
@@ -124,7 +134,9 @@ console.log(await redis.get('fleet-portal:hello'));          // "world"
 ## Rules for shared instances
 
 - **Prefix every key** with your app's name: `fleet-portal:session:123`, not
-  `session:123`.
+  `session:123`. The job apps on `redis_dev-0-4` predate this rule and use
+  unprefixed keys (`ip:queue`, `online:queue`, `<system>.logcurrent.log`).
+  Never write those names.
 - **Give temporary data an expiry** (`EX` seconds) so caches and sessions don't
   pile up.
 - **Never run `FLUSHDB`, `FLUSHALL`, `KEYS *` or `CONFIG`.** The first two wipe
@@ -134,10 +146,12 @@ console.log(await redis.get('fleet-portal:hello'));          // "world"
 
 ## Working on your laptop
 
-The server's Redis isn't reachable from your machine, so run a local one:
+The server's Redis isn't reachable from your machine, so run a local one.
+**On your laptop only, never on a server:** it has no password, and the fleet
+rule is that no Redis port is published on a server.
 
 ```bash
-docker run --rm -d --name redis-local -p 6379:6379 redis:7-alpine
+docker run --rm -d --name redis-local -p 127.0.0.1:6379:6379 redis:7-alpine
 ```
 
 Then use a local `.env` with `REDIS_HOST=localhost`, `REDIS_PORT=6379` and an
@@ -150,6 +164,6 @@ empty `REDIS_PW=`. The code above works unchanged. Stop it with
 | --- | --- | --- |
 | `getaddrinfo ENOTFOUND redis_dev-0-5` | Container isn't on the Redis network | Add `redis_net` to your compose file and recreate the container |
 | `NOAUTH Authentication required` | No password reached the app | `REDIS_PW` is empty in `.env`, or isn't passed in `environment:` |
-| `WRONGPASS invalid username-password pair` | Password is wrong or out of date | Ask an admin to refill `REDIS_PW` and add your app to the rotation list |
+| `WRONGPASS invalid username-password pair` | Password is wrong or out of date | Ask an admin to refill `REDIS_PW` and release your app |
 | `Connection timeout` / `ECONNREFUSED` | Wrong host or port, or the instance is down | Check `REDIS_HOST`, then ask an admin |
 | App hangs at startup | Client retrying forever | Use the `connectTimeout` and `reconnectStrategy` settings above |
