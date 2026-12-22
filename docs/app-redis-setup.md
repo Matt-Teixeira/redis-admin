@@ -30,18 +30,19 @@ the shared password into your app's `.env`.
 
 | Instance | Address on `redis_net` | Used by |
 | --- | --- | --- |
-| `redis_dev-0-4` | `redis_dev-0-4:6379` (`198.18.1.4`) | data_acquisition, hhm_rpp_ge, hhm_rpp_philips, hhm_rpp_siemens; also mmb-rpp (managed by its owner, outside this guide) |
-| `redis-STAGING` | `redis-STAGING:6379` (`198.18.1.3`) | nothing currently (holds a copy of the seed) |
+| `redis_dev-0-4` | `redis_dev-0-4:6379` (`198.18.1.4`) | data_acquisition, hhm_rpp_ge, hhm_rpp_philips, hhm_rpp_siemens; also mmb-rpp (managed by its owner, outside this guide). On staging-acq-vm-1: nothing (holds a copy of the seed) |
+| `redis-STAGING` | `redis-STAGING:6379` (`198.18.1.3`) | nothing currently (holds a copy of the seed). On staging-acq-vm-1: the four acquisition apps (owner 2026-12-22) |
 | `redis-PROD` | `redis-PROD:6379` (`198.18.1.2`) | nothing currently (holds a copy of the seed) |
 | `redis_dev-0-5` | `redis_dev-0-5:6379` (`198.18.1.5`) | spare |
 
 The names are historical. They do not follow the server's environment: every
 server runs all four, so a dev server has a `redis-PROD` and a staging server
-has a `redis_dev-0-4`. The "Used by" column is dev-acq-vm-1 on 2026-12-22.
-Which instance the acquisition apps use is a per-server setting: see that
-server's host profile (`REDIS_CONSUMER_INSTANCE`, server runbook 0.0). For
-staging-acq-vm-1 it has not been decided yet. On any server,
-`grep -H '^REDIS_HOST=' /opt/apps/*/.env` shows what is actually in use.
+has a `redis_dev-0-4`. The "Used by" column is dev-acq-vm-1 on 2026-12-22,
+with staging-acq-vm-1's planned use beside it. Which instance the
+acquisition apps use is a per-server setting: see that server's host profile
+(`REDIS_CONSUMER_INSTANCE`, server runbook 0.0). On staging-acq-vm-1 it is
+`redis-STAGING` (owner 2026-12-22); on dev-acq-vm-1, `redis_dev-0-4`. On any
+server, `grep -H '^REDIS_HOST=' /opt/apps/*/.env` shows what is actually in use.
 
 Three things follow from this design:
 
@@ -54,8 +55,8 @@ Three things follow from this design:
   commands that touch more than your own keys.
 - **Use a key prefix.** Instances are shared, so start every key with your
   app's name, such as `fleet-portal:session:123`. That's how you avoid
-  overwriting another app's data. The job apps on `redis_dev-0-4` predate
-  this rule and use unprefixed keys (`ip:queue`, `online:queue`,
+  overwriting another app's data. The job apps (on `redis_dev-0-4`, or
+  `redis-STAGING` on staging-acq-vm-1) predate this rule and use unprefixed keys (`ip:queue`, `online:queue`,
   `<system>.logcurrent.log`). Never write those names.
 
 ## Step 1: Pick an instance
@@ -65,7 +66,7 @@ spare and has been the usual choice for a new app. **Open question
 (2026-12-22):** whether `redis_dev-0-5` stays the spare, is renamed or is
 retired is not decided, so confirm with the owner before you use it. Don't
 point a new app at `redis_dev-0-4` or `redis-STAGING` without agreement,
-because live jobs may depend on them (see the table above).
+because live jobs depend on one of them on every server (see the table above).
 
 ## Step 2: Put the settings in your `.env`
 
