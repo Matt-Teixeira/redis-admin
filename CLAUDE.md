@@ -28,7 +28,8 @@ truth is `grep -H '^REDIS_HOST=' /opt/apps/*/.env`. On dev-acq-vm-1
 mmb-rpp (owner-managed, outside the runbook); `redis-STAGING` → none (odd-jobs
 used it on the old staging server; no instance is reserved for it, owner
 2026-10-28); `redis-PROD` → none; `redis_dev-0-5` → spare (its future is open).
-What staging-acq-vm-1 uses is not decided: see *Open items*. Nightly RDB
+On staging-acq-vm-1 the four job apps use `redis-STAGING` (owner
+2026-12-22); `redis-PROD` and `redis_dev-0-4` then hold only the seed. Nightly RDB
 backups of all four are owned by `pg_manage_v2/scripts/backup.sh`, not this
 repo, and run only where `BACKUPS_ENABLED=yes`.
 
@@ -114,6 +115,10 @@ docker compose up -d redis-STAGING   # no consumers on dev-acq-vm-1
 docker compose up -d redis_dev-0-4   # busiest last: the job apps' live cursors (dev-acq-vm-1)
 ```
 
+On staging-acq-vm-1 the job apps' instance is `redis-STAGING`: apply
+`redis_dev-0-4` before it there, so the busiest instance still goes last
+(server runbook D.5).
+
 Apply notes:
 
 - **Quiet windows** come from the installed `svc` crontab (server runbook
@@ -186,12 +191,17 @@ would otherwise imply an answer.
 1. **Who "the server owner" is** for Redis requests. Both guides say "the server
    owner"; nobody is named. Deciding (instance choice) and running the steps
    (anyone with `sudo` and `docker`) are separate. Owner.
-2. **Which instance staging-acq-vm-1's acquisition apps use.** Runbook 0.0 makes
-   it a per-server choice (`REDIS_CONSUMER_INSTANCE`), but runbook Part 4 and
-   3.10 and every app's `.env.example` hard-code `redis_dev-0-4`, and
-   dev-acq-vm-1's host profile leaves the row blank although the box uses
-   `redis_dev-0-4`. Owner decision; if it is not `redis_dev-0-4`, the apply
-   comments in *Release flow* and the guides' consumer table change.
+2. **Which instance staging-acq-vm-1's acquisition apps use.** Resolved
+   2026-12-22 (owner): `redis-STAGING` on staging-acq-vm-1; dev-acq-vm-1 keeps
+   `redis_dev-0-4`. Server runbook 3.1.30 (part 8) makes Part 4 and 3.10 say
+   `REDIS_HOST` is the host's `REDIS_CONSUMER_INSTANCE` (the apps'
+   `.env.example` still ship `redis_dev-0-4`, so a staging `.env` changes it);
+   dev-acq-vm-1's host profile records `redis_dev-0-4`. *Release flow* and the
+   guides' consumer table now say so. `config/staging.config` and
+   `config/dev04.config` differ only in comments (same `appendonly yes` and
+   `save` lines, no `maxmemory` or eviction policy, default databases, the
+   same auth include), so nothing in persistence or eviction changes for the
+   job apps' cursors and queues (checked 2026-12-22).
 3. **`redis_dev-0-5`'s future** (keep as the spare and default for new apps,
    rename, or retire). Open with the owner. The guides tell readers to confirm.
 4. **Rotation and the consumer list.** There is no rotation procedure. The only
@@ -207,7 +217,8 @@ would otherwise imply an answer.
    "odd-jobs — coordinate"; it should point at *Release flow* / runbook D.5 and
    say no consumers (check first). The comment in `config/staging.config` still
    names odd-jobs as that instance's consumer (a config-file change; apply plan
-   needed).
+   needed). Both now mislead more on staging-acq-vm-1, where `redis-STAGING` is
+   the job apps' instance (item 2).
 6. **Preflight on servers without backups** (runbook C.2 item 49):
    `preflight-check.sh` reports `ERROR no RDB files` on every run where
    `BACKUPS_ENABLED=no` (dev-acq-vm-1; staging-acq-vm-1 unless it enables
